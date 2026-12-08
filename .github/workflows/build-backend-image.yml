@@ -1,0 +1,64 @@
+name: Build backend Docker image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/ap/**'
+      - 'backend/register/**'
+      - 'backend/graph-gateway/**'
+      - 'backend/ipfs/**'
+      - 'backend/rpc-gateway/**'
+      - 'backend/docker-entrypoint.sh'
+      - 'votingSystem/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/build-backend-image.yml'
+  workflow_dispatch:
+
+concurrency: build-backend-image
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/openpetition/opnvote-backend
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # build a tag name
+      - name: Create image tag
+        run: |
+          build_date=$(date -u +%Y-%m-%d)
+          short_commit=$(git rev-parse --short=7 HEAD)
+          echo "TAG=${build_date}-${short_commit}" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: |
+          docker build --pull \
+            --tag "$IMAGE:$TAG" \
+            --tag "$IMAGE:main" \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            .
+
+      - name: Log in to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Push image
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:main"
+          echo "Pushed $IMAGE:$TAG" >> "$GITHUB_STEP_SUMMARY"
