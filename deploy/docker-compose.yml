@@ -1,0 +1,93 @@
+# Backend services of a opn.vote deployment
+#
+# Settings are loaded from ".env" (see .env.sample)
+#
+# Required folders (owned by RUN_UID):
+#   config/<service>/.env
+#   logs/<service>/
+
+# Shared settings (all services)
+x-backend: &backend
+  image: ghcr.io/openpetition/opnvote-backend:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+  user: "${RUN_UID:?Set RUN_UID in .env}:${RUN_GID:?Set RUN_GID in .env}"
+  network_mode: host
+  restart: unless-stopped
+  init: true
+  read_only: true # no writes outside /logs
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  ap-server:
+    <<: *backend
+    working_dir: /app/backend/ap
+    command: node dist/app.js
+    environment:
+      LOG_NAME: ap-server
+    volumes:
+      - ./config/ap:/config:ro
+      - ./logs/ap:/logs
+
+  ap-jobs:
+    <<: *backend
+    working_dir: /app/backend/ap
+    command: node dist/jobs/index.js
+    environment:
+      LOG_NAME: ap-jobs
+    volumes:
+      - ./config/ap:/config:ro
+      - ./logs/ap:/logs
+
+  register-server:
+    <<: *backend
+    working_dir: /app/backend/register
+    command: node dist/app.js
+    environment:
+      LOG_NAME: register-server
+    volumes:
+      - ./config/register:/config:ro
+      - ./logs/register:/logs
+
+  register-jobs:
+    <<: *backend
+    working_dir: /app/backend/register
+    command: node dist/jobs/index.js
+    environment:
+      LOG_NAME: register-jobs
+    volumes:
+      - ./config/register:/config:ro
+      - ./logs/register:/logs
+
+  graph-gateway:
+    <<: *backend
+    working_dir: /app/backend/graph-gateway
+    command: node dist/index.js
+    environment:
+      LOG_NAME: graph-gateway
+    volumes:
+      - ./config/graph-gateway:/config:ro
+      - ./logs/graph-gateway:/logs
+
+  ipfs:
+    <<: *backend
+    working_dir: /app/backend/ipfs
+    command: node dist/ipfsPinningServer.js
+    environment:
+      LOG_NAME: ipfs
+    volumes:
+      - ./config/ipfs:/config:ro
+      - ./logs/ipfs:/logs
+
+  rpc-gateway:
+    <<: *backend
+    profiles:
+      - rpc-gateway
+    working_dir: /app/backend/rpc-gateway
+    command: node dist/index.js
+    environment:
+      LOG_NAME: rpc-gateway
+    volumes:
+      - ./config/rpc-gateway:/config:ro
+      - ./logs/rpc-gateway:/logs
